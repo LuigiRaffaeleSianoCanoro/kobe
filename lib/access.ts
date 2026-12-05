@@ -1,4 +1,5 @@
 import { createHash, timingSafeEqual } from "node:crypto";
+import { refusePlainHttpPasswordAuth } from "./env-security";
 
 export type Access = { mode: "open" } | { mode: "password"; password: string } | { mode: "locked" };
 
@@ -30,9 +31,25 @@ function passwordFrom(authorization: string | null): string {
  * Same gate as the Next proxy for an API that spends the gateway token.
  * Null means the request may continue. A refusal must be returned before any gateway call.
  */
-export function refuseApi(authorization: string | null): ApiRefusal | null {
+export type ApiTransport = {
+  host?: string | null;
+  forwardedProto?: string | null;
+  urlProtocol?: string;
+};
+
+export function refuseApi(authorization: string | null, transport?: ApiTransport): ApiRefusal | null {
   const gate = access();
   if (gate.mode === "open") return null;
+  if (gate.mode === "password") {
+    const plainHttp = refusePlainHttpPasswordAuth({
+      host: transport?.host,
+      forwardedProto: transport?.forwardedProto,
+      urlProtocol: transport?.urlProtocol,
+    });
+    if (plainHttp) {
+      return { status: plainHttp.status, body: plainHttp.body, headers: { "content-type": "text/plain; charset=utf-8" } };
+    }
+  }
   if (gate.mode === "locked") {
     return {
       status: 403,

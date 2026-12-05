@@ -1,6 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { access } from "@/lib/access";
+import { refusePlainHttpPasswordAuth } from "@/lib/env-security";
 
 const sha256 = (s: string) => createHash("sha256").update(s).digest();
 
@@ -29,6 +30,14 @@ export function proxy(req: NextRequest) {
   if (crossSiteApiWrite(req)) return Response.json({ error: "Cross-site request." }, { status: 403 });
   const a = access();
   if (a.mode === "open") return NextResponse.next();
+  if (a.mode === "password") {
+    const plainHttp = refusePlainHttpPasswordAuth({
+      host: req.headers.get("host"),
+      forwardedProto: req.headers.get("x-forwarded-proto"),
+      urlProtocol: req.nextUrl.protocol,
+    });
+    if (plainHttp) return new Response(plainHttp.body, { status: plainHttp.status });
+  }
   if (a.mode === "locked") {
     if (!req.nextUrl.pathname.startsWith("/api/")) return NextResponse.next();
     return Response.json({ error: "Set KOBE_PASSWORD to enable the API on a production server." }, { status: 403 });

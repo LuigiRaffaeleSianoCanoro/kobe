@@ -1,11 +1,13 @@
-# Self-host Kobe.ai: `KOBE_PASSWORD=choose-one docker compose up --build`, then open http://localhost:3000
+# Self-host Kobe.ai:
+#   POSTGRES_PASSWORD=db-secret KOBE_PASSWORD=ui-secret docker compose up --build
+# Then open http://localhost:3000 (bound to loopback on the host).
 services:
   db:
     image: postgres:17-alpine
     environment:
       POSTGRES_USER: kobe
       # Only applied when the volume is first created.
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-kobe}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD, the Postgres password}
       POSTGRES_DB: kobe
     volumes:
       - pgdata:/var/lib/postgresql/data
@@ -20,14 +22,14 @@ services:
   app:
     build: .
     environment:
-      DATABASE_URL: postgresql://kobe:${POSTGRES_PASSWORD:-kobe}@db:5432/kobe
+      DATABASE_URL: postgresql://kobe:${POSTGRES_PASSWORD}@db:5432/kobe
       KOBE_PASSWORD: ${KOBE_PASSWORD:?Set KOBE_PASSWORD, the password for the Kobe web UI}
       # Optional: live agent. Leave empty for the offline scripted agent.
       NEON_AI_GATEWAY_TOKEN: ${NEON_AI_GATEWAY_TOKEN:-}
       NEON_AI_GATEWAY_BASE_URL: ${NEON_AI_GATEWAY_BASE_URL:-}
       KOBE_MODEL: ${KOBE_MODEL:-neon/gpt-oss-120b}
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     depends_on:
       db:
         condition: service_healthy

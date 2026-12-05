@@ -83,10 +83,18 @@ Set `KOBE_OWNER_NAME` in `.env.local` to your name as WhatsApp shows it, or pass
 ## Self-host
 
 ```bash
-KOBE_PASSWORD=choose-one docker compose up --build
+POSTGRES_PASSWORD=choose-a-db-secret KOBE_PASSWORD=choose-a-ui-secret docker compose up --build
 ```
 
-That starts Postgres 17 with the schema preloaded and the app on http://localhost:3000. Sign in with any username and your `KOBE_PASSWORD`. Postgres is only reachable from the app container. Set `POSTGRES_PASSWORD` the first time you start it if anyone else can reach the machine.
+That starts Postgres 17 with the schema preloaded and the app on http://localhost:3000. The compose file binds port 3000 to **127.0.0.1** on the host, so the UI is not exposed on your LAN unless you change the mapping. Sign in with any username and your `KOBE_PASSWORD`. Postgres is only reachable from the app container on the Docker network.
+
+`POSTGRES_PASSWORD` is required: there is no default database password. If you ever used the old public default `kobe`, pick a new secret and recreate the volume (`docker compose down -v`) before starting again.
+
+**TLS.** The app speaks plain HTTP on port 3000. That is reasonable on loopback; over the network, put a reverse proxy in front (Caddy, nginx, or Traefik) that terminates HTTPS and forwards to `http://127.0.0.1:3000`. In production, Kobe refuses HTTP Basic auth from non-local hosts unless you explicitly set `KOBE_ALLOW_HTTP=1` (avoid that on a public server).
+
+For `next start` on your machine without Docker, prefer `HOSTNAME=127.0.0.1 pnpm start` so the server listens on loopback only.
+
+**Remote Postgres.** When `DATABASE_URL` points at a managed host (Neon, and so on), Kobe adds `sslmode=require` if your URL does not already set TLS options.
 
 ## Stack
 

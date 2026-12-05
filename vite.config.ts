@@ -45,7 +45,10 @@ function agentApi(): Plugin {
       next();
       return;
     }
-    const refusal = refuseApi(authorizationHeader(req));
+    const refusal = refuseApi(authorizationHeader(req), {
+      host: req.headers.host,
+      forwardedProto: typeof req.headers["x-forwarded-proto"] === "string" ? req.headers["x-forwarded-proto"] : null,
+    });
     if (refusal) {
       req.resume();
       res.statusCode = refusal.status;
